@@ -1,0 +1,77 @@
+# Kompakte Status-Karte (Deutsch) mit Tageslaufzeit, Defekterkennung & Live-Ursachenanalyse
+# Erfordert HACS: custom:button-card
+
+type: custom:button-card
+entity: switch.keller_entlueftung
+show_icon: false
+show_name: false
+show_state: false
+tap_action:
+  action: more-info
+triggers_update:
+  - switch.keller_entlueftung
+  - sensor.keller_entlueftung_leistung
+  - sensor.keller_entlueftung_laufzeit_heute
+  - sensor.keller_temperatur
+  - sensor.keller_luftfeuchtigkeit
+  - sensor.keller_absolute_luftfeuchtigkeit
+  - sensor.keller_feuchtigkeitsdifferenz_absolut
+  - sensor.aussen_temperatur
+styles:
+  card:
+    - padding: 13px 15px
+    - border-radius: 16px
+  grid:
+    - grid-template-areas: '"room"'
+    - grid-template-columns: 1fr
+custom_fields:
+  room: |
+    [[[
+      const num = (id, fb = 0) => { const v = parseFloat(states[id]?.state); return Number.isFinite(v) ? v : fb; };
+      const sw = states['switch.keller_entlueftung'];
+      const on = sw?.state === 'on';
+      const onSec = sw?.last_changed ? (Date.now() - new Date(sw.last_changed).getTime()) / 1000 : 0;
+      const hasPower = states['sensor.keller_entlueftung_leistung'] !== undefined;
+      const w = num('sensor.keller_entlueftung_leistung', 0);
+      const runH = num('sensor.keller_entlueftung_laufzeit_heute', 0);
+      const runMin = Math.round(runH * 60);
+      const runTxt = runH >= 1 ? `${runH.toFixed(1)} h` : `${runMin} min`;
+
+      const t = num('sensor.keller_temperatur', 0);
+      const rh = num('sensor.keller_luftfeuchtigkeit', 0);
+      const ah = num('sensor.keller_absolute_luftfeuchtigkeit', 0);
+      const diff = num('sensor.keller_feuchtigkeitsdifferenz_absolut', 0);
+      const tOut = num('sensor.aussen_temperatur', 0);
+
+      const fault = on && hasPower && onSec > 120 && w < 2.0;
+      const col = fault ? '#ef4444' : (on ? '#06b6d4' : (rh > 60 ? '#f59e0b' : '#10b981'));
+      const badge = fault ? '⚠️ STÖRUNG' : (on ? 'LÜFTER AN' : 'STANDBY');
+      const why = fault
+        ? `Achtung: Steckdose ist AN, aber nur ${w.toFixed(1)} W (< 2 W) – Lüfter ausgesteckt oder defekt!`
+        : (on
+            ? `Entlüftung läuft (${w.toFixed(1)} W) – Keller ist um +${diff.toFixed(2)} g/m³ feuchter als Außenluft.`
+            : (tOut <= 3.0
+                ? `Aus (Frostschutz: Außen ${tOut.toFixed(1)} °C ≤ 3 °C)`
+                : (rh <= 60
+                    ? `Aus – Kellerfeuchte optimal (${rh.toFixed(1)} % ≤ 60 %)`
+                    : `Aus – Differenz zu Außen (${diff.toFixed(2)} g/m³ ≤ 1,5 g/m³)`)));
+
+      return `
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="width:10px;height:10px;border-radius:50%;background:${col};display:inline-block;"></span>
+              <span style="font-size:14.5px;font-weight:700;color:var(--primary-text-color);">🧱 Keller-Entlüftung</span>
+            </div>
+            <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:${col}22;color:${col};">${badge}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--secondary-text-color);margin-top:6px;flex-wrap:wrap;gap:6px;">
+            <span>🌡️ <b>${t.toFixed(1)} °C</b></span>
+            <span>💧 <b>${rh.toFixed(1)} %</b> (${ah.toFixed(1)} g/m³)</span>
+            <span>Δ <b>${diff >= 0 ? '+' : ''}${diff.toFixed(2)} g/m³</b></span>
+            <span>⏱️ Heute: <b>${runTxt}</b></span>
+          </div>
+          <div style="font-size:11.5px;color:${fault ? col : 'var(--secondary-text-color)'};margin-top:6px;opacity:0.95;">${why}</div>
+        </div>
+      `;
+    ]]]

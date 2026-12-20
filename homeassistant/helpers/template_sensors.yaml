@@ -1,0 +1,59 @@
+# Template-Sensoren zur Berechnung der absoluten Luftfeuchtigkeit (g/m³)
+#
+# Diese drei Sensoren können entweder direkt über die Home-Assistant-UI als
+# Template-Helfer angelegt werden (empfohlen, siehe README.md) oder als Block
+# unter `template:` in die `configuration.yaml` übernommen werden.
+#
+# Physikalische Grundlage (Magnus-Näherung):
+#   Sättigungsdampfdruck (hPa): sVP = 6.1078 * 10^((7.5 * T) / (237.3 + T))
+#   Dampfdruck (hPa):           VP  = sVP * (RH / 100)
+#   Absolute Feuchte (g/m³):    AF  = (216.7 * VP) / (273.15 + T)
+
+template:
+  - sensor:
+      - name: "Außen Absolute Luftfeuchtigkeit"
+        unique_id: aussen_absolute_luftfeuchtigkeit
+        unit_of_measurement: "g/m³"
+        state_class: measurement
+        icon: mdi:water-percent
+        availability: >-
+          {{ has_value('sensor.aussen_temperatur') and
+             has_value('sensor.aussen_luftfeuchtigkeit') }}
+        state: >-
+          {% set T = states('sensor.aussen_temperatur') | float(0) %}
+          {% set RH = states('sensor.aussen_luftfeuchtigkeit') | float(0) %}
+          {% set sVP = 6.1078 * (10 ** ((7.5 * T) / (237.3 + T))) %}
+          {% set VP = sVP * (RH / 100) %}
+          {{ ((216.7 * VP) / (273.15 + T)) | round(2) }}
+
+      - name: "Keller Absolute Luftfeuchtigkeit"
+        unique_id: keller_absolute_luftfeuchtigkeit
+        unit_of_measurement: "g/m³"
+        state_class: measurement
+        icon: mdi:water
+        availability: >-
+          {{ has_value('sensor.keller_temperatur') and
+             has_value('sensor.keller_luftfeuchtigkeit') }}
+        state: >-
+          {% set T = states('sensor.keller_temperatur') | float(0) %}
+          {% set RH = states('sensor.keller_luftfeuchtigkeit') | float(0) %}
+          {% set sVP = 6.1078 * (10 ** ((7.5 * T) / (237.3 + T))) %}
+          {% set VP = sVP * (RH / 100) %}
+          {{ ((216.7 * VP) / (273.15 + T)) | round(2) }}
+
+      - name: "Keller Feuchtigkeitsdifferenz Absolut"
+        unique_id: keller_feuchtigkeitsdifferenz_absolut
+        unit_of_measurement: "g/m³"
+        state_class: measurement
+        icon: mdi:delta
+        availability: >-
+          {{ has_value('sensor.keller_absolute_luftfeuchtigkeit') and
+             has_value('sensor.aussen_absolute_luftfeuchtigkeit') }}
+        state: >-
+          {% if has_value('sensor.keller_absolute_luftfeuchtigkeit')
+             and has_value('sensor.aussen_absolute_luftfeuchtigkeit') %}
+            {{ (states('sensor.keller_absolute_luftfeuchtigkeit') | float
+                - states('sensor.aussen_absolute_luftfeuchtigkeit') | float) | round(2) }}
+          {% else %}
+            unavailable
+          {% endif %}

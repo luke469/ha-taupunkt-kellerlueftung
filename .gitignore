@@ -1,0 +1,25 @@
+# Secrets & Umgebungsvariablen
+.env
+.env.*
+*.env
+*secret*
+*SECRET*
+*.key
+*.pem
+
+# Backups & temporäre Dateien
+*.bak*
+*.backup*
+*.old
+*.orig
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# OS & Editoren
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,25 @@
+# Tageslaufzeit-Zähler (History Stats) / Daily Runtime Counter (History Stats)
+#
+# DE: Empfohlen ist die Einrichtung direkt in der Home-Assistant-UI:
+#     Einstellungen -> Geräte & Dienste -> Helfer -> Helfer erstellen -> Verlaufsstatistik (History Stats)
+#       1. Name: Keller Entlüftung Laufzeit heute | Entität: switch.keller_entlueftung | Typ: Zeit (time)
+#       2. Zustand: An (on)
+#       3. Start: {{ today_at() }} | Ende: {{ now() }} | Zustandsklasse: Messwert (measurement)
+#
+# EN: Recommended setup directly via the Home Assistant UI:
+#     Settings -> Devices & Services -> Helpers -> Create Helper -> History Stats
+#       1. Name: Basement Ventilation Runtime Today | Entity: switch.keller_entlueftung | Type: Time (time)
+#       2. State: On (on)
+#       3. Start: {{ today_at() }} | End: {{ now() }} | State class: Measurement (measurement)
+#
+# Alternativ als YAML-Eintrag in configuration.yaml / Alternative YAML entry for configuration.yaml:
+
+sensor:
+  - platform: history_stats
+    name: "Keller Entlüftung Laufzeit heute"
+    unique_id: keller_entlueftung_laufzeit_heute
+    entity_id: switch.keller_entlueftung
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"

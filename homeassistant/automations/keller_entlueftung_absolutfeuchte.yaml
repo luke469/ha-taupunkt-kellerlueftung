@@ -1,0 +1,75 @@
+alias: "Keller: Entlüftung nach absoluter Feuchte"
+description: >-
+  Zustandsbasierte Taupunkt-/Absolutfeuchte-Steuerung mit Hysterese,
+  15 Minuten Mindestlaufzeit, Frostschutz und Sensor-Failsafe.
+mode: single
+triggers:
+  - trigger: state
+    entity_id:
+      - sensor.keller_feuchtigkeitsdifferenz_absolut
+      - sensor.keller_luftfeuchtigkeit
+      - sensor.aussen_temperatur
+  - trigger: time_pattern
+    minutes: "/5"
+  - trigger: homeassistant
+    event: start
+conditions: []
+actions:
+  - choose:
+      - alias: "Einschalten"
+        conditions:
+          - condition: state
+            entity_id: switch.keller_entlueftung
+            state: "off"
+          # Außenluft muss mindestens 1,5 g/m³ trockener sein als die Kellerluft
+          - condition: numeric_state
+            entity_id: sensor.keller_feuchtigkeitsdifferenz_absolut
+            above: 1.5
+          # Nur entfeuchten, wenn der Keller tatsächlich zu feucht ist (> 60 % r.F.)
+          - condition: numeric_state
+            entity_id: sensor.keller_luftfeuchtigkeit
+            above: 60
+          # Frostschutz: Keller nicht auskühlen, wenn es draußen ≤ 3 °C kalt ist
+          - condition: numeric_state
+            entity_id: sensor.aussen_temperatur
+            above: 3
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.keller_entlueftung
+
+      - alias: "Ausschalten"
+        conditions:
+          - condition: state
+            entity_id: switch.keller_entlueftung
+            state: "on"
+          # Mindestlaufzeit von 15 Minuten (900 s) gegen Takten von Relais & Lüftermotor
+          - condition: template
+            value_template: >-
+              {{ (now() - states.switch.keller_entlueftung.last_changed).total_seconds() > 900 }}
+          - condition: or
+            conditions:
+              # Hysterese-Abschaltung: Feuchtedifferenz auf < 0,5 g/m³ gesunken
+              - condition: numeric_state
+                entity_id: sensor.keller_feuchtigkeitsdifferenz_absolut
+                below: 0.5
+              # Zielwert erreicht: relative Kellerfeuchte unter 55 %
+              - condition: numeric_state
+                entity_id: sensor.keller_luftfeuchtigkeit
+                below: 55
+              # Frostschutz-Abschaltung mit 1 K Hysterese (< 2 °C)
+              - condition: numeric_state
+                entity_id: sensor.aussen_temperatur
+                below: 2
+              # Failsafe: Sicher abschalten, falls ein Sensor ausfällt
+              - condition: state
+                entity_id:
+                  - sensor.keller_feuchtigkeitsdifferenz_absolut
+                  - sensor.aussen_temperatur
+                state:
+                  - unavailable
+                  - unknown
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.keller_entlueftung

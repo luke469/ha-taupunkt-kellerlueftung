@@ -1,0 +1,111 @@
+# Lüfter-Defekt- und Überlasterkennung / Fan Fault (No-Load) & Overload Detection
+#
+# DE: Überwacht die Leistungsaufnahme (W) der Schaltsteckdose (S&P SILENTUB Nennleistung: ~12–16 W):
+#     1. Unterlast (< 2 W für 2 Min. bei eingeschalteter Steckdose): Lüfter abgesteckt, Kabelbruch oder
+#        Thermosicherung ausgelöst -> Push-Warnung + Persistente Meldung in HA (Steckdose bleibt AN,
+#        damit die 5-Minuten-Hauptautomation nicht in eine Ein/Aus-Benachrichtigungsschleife gerät).
+#     2. Überlast (> 35 W für 30 Sek.): Blockierter Motor / Kurzschluss -> Sofortige Notabschaltung + Warnung.
+#     3. Automatische Entwarnung: Sobald der Lüfter wieder normal läuft (> 5 W für 15 Sek.), wird die
+#        persistente Meldung in Home Assistant automatisch geschlossen.
+#
+# EN: Monitors smart plug power draw (W) (S&P SILENTUB nominal power: ~12–16 W):
+#     1. No-load (< 2 W for 2 min while plug is ON): Fan unplugged, broken wire, or thermal cutout ->
+#        sends push alert + HA persistent notification (leaves plug ON to avoid re-trigger loops).
+#     2. Overload (> 35 W for 30 s): Jammed rotor / fault -> immediately cuts power + sends alert.
+#     3. Auto-clear: Dismisses the HA persistent notification once normal power (> 5 W for 15 s) resumes.
+
+alias: "Keller: Entlüftung Defekt- und Überlasterkennung"
+description: >-
+  Überwacht die Leistungsaufnahme des Kellerlüfters auf Leerlauf (< 2 W, abgesteckt/defekt)
+  und Überlast (> 35 W, blockiert) und räumt Warnungen bei Normalbetrieb automatisch auf.
+mode: single
+triggers:
+  - id: no_load_after_turn_on
+    trigger: state
+    entity_id: switch.keller_entlueftung
+    to: "on"
+    for: "00:02:00"
+  - id: no_load_during_run
+    trigger: numeric_state
+    entity_id: sensor.keller_entlueftung_leistung
+    below: 2
+    for: "00:02:00"
+  - id: overload
+    trigger: numeric_state
+    entity_id: sensor.keller_entlueftung_leistung
+    above: 35
+    for: "00:00:30"
+  - id: recovered
+    trigger: numeric_state
+    entity_id: sensor.keller_entlueftung_leistung
+    above: 5
+    for: "00:00:15"
+conditions: []
+actions:
+  - choose:
+      - alias: "Überlast – Notabschaltung / Overload – Emergency Shutoff"
+        conditions:
+          - condition: trigger
+            id: overload
+          - condition: state
+            entity_id: switch.keller_entlueftung
+            state: "on"
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.keller_entlueftung
+          - action: persistent_notification.create
+            data:
+              notification_id: keller_entlueftung_stoerung
+              title: "🚨 Keller-Entlüftung: Überlast-Abschaltung!"
+              message: >-
+                Leistungsaufnahme lag über 35 W (aktuell {{ states('sensor.keller_entlueftung_leistung') }} W).
+                Steckdose wurde sicherheitshalber abgeschaltet – bitte Lüfter prüfen!
+          - action: notify.mobile_app_smartphone
+            data:
+              title: "🚨 Keller-Entlüftung Überlast!"
+              message: >-
+                Leistung > 35 W erkannt. Lüfter wurde sicherheitshalber abgeschaltet!
+
+      - alias: "Unterlast – Keine Leistungsaufnahme / No-Load – Fan Unplugged or Faulty"
+        conditions:
+          - condition: trigger
+            id:
+              - no_load_after_turn_on
+              - no_load_during_run
+          - condition: state
+            entity_id: switch.keller_entlueftung
+            state: "on"
+          - condition: numeric_state
+            entity_id: sensor.keller_entlueftung_leistung
+            below: 2
+        sequence:
+          - action: persistent_notification.create
+            data:
+              notification_id: keller_entlueftung_stoerung
+              title: "⚠️ Keller-Entlüftung: Keine Leistungsaufnahme!"
+              message: >-
+                Steckdose ist seit mindestens 2 Minuten eingeschaltet, meldet aber nur
+                {{ states('sensor.keller_entlueftung_leistung') }} W (< 2 W).
+                Bitte prüfen, ob der Lüfter ausgesteckt oder defekt ist.
+          - action: notify.mobile_app_smartphone
+            data:
+              title: "⚠️ Keller-Entlüftung ohne Last"
+              message: >-
+                Steckdose ist AN, aber Leistung liegt bei {{ states('sensor.keller_entlueftung_leistung') }} W.
+                Lüfter ausgesteckt oder defekt?
+
+      - alias: "Normalbetrieb wiederhergestellt / Normal Operation Restored"
+        conditions:
+          - condition: trigger
+            id: recovered
+          - condition: state
+            entity_id: switch.keller_entlueftung
+            state: "on"
+          - condition: numeric_state
+            entity_id: sensor.keller_entlueftung_leistung
+            below: 35
+        sequence:
+          - action: persistent_notification.dismiss
+            data:
+              notification_id: keller_entlueftung_stoerung

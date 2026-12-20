@@ -1,0 +1,35 @@
+# Dashboard-Karten ohne Custom-Plugins / Built-in Home Assistant Dashboard Cards (100 % Core)
+
+type: vertical-stack
+cards:
+  - type: entities
+    title: Keller-Entlüftung / Basement Ventilation
+    show_header_toggle: false
+    entities:
+      - entity: switch.keller_entlueftung
+        name: Lüfter Keller / Exhaust Fan
+      - entity: sensor.keller_entlueftung_leistung
+        name: Aktuelle Leistung / Live Power
+      - entity: sensor.keller_entlueftung_laufzeit_heute
+        name: Laufzeit heute / Runtime Today
+      - entity: sensor.keller_temperatur
+        name: Kellertemperatur / Basement Temp
+      - entity: sensor.keller_luftfeuchtigkeit
+        name: Relative Feuchte / Relative Humidity
+      - entity: sensor.keller_absolute_luftfeuchtigkeit
+        name: Absolute Feuchte Keller / Indoor Abs. Humidity
+      - entity: sensor.aussen_absolute_luftfeuchtigkeit
+        name: Absolute Feuchte Außen / Outdoor Abs. Humidity
+      - entity: sensor.keller_feuchtigkeitsdifferenz_absolut
+        name: Feuchtedifferenz / Humidity Delta (Δ)
+
+  - type: history-graph
+    title: Absolute Luftfeuchtigkeit Keller vs. Außen (24 h)
+    hours_to_show: 24
+    entities:
+      - entity: sensor.keller_absolute_luftfeuchtigkeit
+        name: Keller (g/m³)
+      - entity: sensor.aussen_absolute_luftfeuchtigkeit
+        name: Außen (g/m³)
+      - entity: sensor.keller_feuchtigkeitsdifferenz_absolut
+        name: Differenz Δ (g/m³)
